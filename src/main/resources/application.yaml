@@ -6,6 +6,9 @@ spring:
     import: optional:file:.env[.properties]
   jackson:
     property-naming-strategy: SNAKE_CASE
+    deserialization:
+      # Rejects a quantity of 2.9 instead of silently reading it as 2.
+      accept-float-as-int: false
   threads:
     virtual:
       enabled: true
@@ -38,6 +41,8 @@ app:
     jwt:
       secret: ${JWT_SECRET}
       time-to-live: ${JWT_TTL:24h}
+  payments:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET}
   demo-accounts:
     enabled: ${DEMO_ACCOUNTS_ENABLED:false}
     password: ${DEMO_ACCOUNTS_PASSWORD:}

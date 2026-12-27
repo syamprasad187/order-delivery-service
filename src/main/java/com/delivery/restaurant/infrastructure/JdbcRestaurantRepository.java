@@ -3,6 +3,7 @@ package com.delivery.restaurant.infrastructure;
 import com.delivery.restaurant.domain.Restaurant;
 import com.delivery.restaurant.domain.RestaurantRepository;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -23,5 +24,11 @@ class JdbcRestaurantRepository implements RestaurantRepository {
                         .map(restaurant -> new Object[] {
                                 restaurant.id(), restaurant.location().lat(), restaurant.location().lng()})
                         .toList());
+    }
+
+    @Override
+    public boolean existsById(UUID id) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM restaurants WHERE id = ?)", Boolean.class, id));
     }
 }

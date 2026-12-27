@@ -49,7 +49,8 @@ class DemoAccountSeeder implements ApplicationRunner {
         String password = properties.password();
         return List.of(
                 new NewAccount("customer@demo.test", password, "Demo Customer", Role.CUSTOMER, null, null),
-                new NewAccount("restaurant@demo.test", password, "Demo Restaurant", Role.RESTAURANT, RESTAURANT_LOCATION, null),
+                new NewAccount(
+                        "restaurant@demo.test", password, "Demo Restaurant", Role.RESTAURANT, RESTAURANT_LOCATION, null),
                 new NewAccount("rider@demo.test", password, "Demo Rider", Role.RIDER, null, null),
                 new NewAccount("admin@demo.test", password, "Demo Admin", Role.ADMIN, null, null));
     }

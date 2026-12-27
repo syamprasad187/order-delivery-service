@@ -55,7 +55,8 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return ResponseEntity.badRequest()
-                .body(ErrorResponse.of("MALFORMED_REQUEST", "The request body is missing or is not valid JSON for this endpoint"));
+                .body(ErrorResponse.of(
+                        "MALFORMED_REQUEST", "The request body is missing or is not valid JSON for this endpoint"));
     }
 
     /** Gives every remaining framework error, such as 404 or 405, the common format. */
