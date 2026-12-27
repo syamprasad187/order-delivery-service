@@ -36,9 +36,18 @@ An order is accepted only after the payment provider confirms it. This script pl
 .\scripts\send-payment.ps1 -OrderId <order id> -Amount <order total>
 ```
 
+## Deliver an order
+
+1. The restaurant sets a paid order to `READY`. A background worker offers it to the nearest online rider within 5 km.
+2. The rider sends `POST /api/riders/{id}/location` every 5 seconds to stay online.
+3. The rider reads `GET /api/riders/{id}/offers` and accepts within 30 seconds. Otherwise the next rider gets the offer.
+4. The rider sets the order to `PICKED_UP` and then `DELIVERED`.
+
 ## Known limitations
 
 - Item prices come from the order request, because the brief defines no menu. A real system would look them up.
+- `delivery_location` is optional, because the brief does not list it. A real system would require it.
+- A rider who accepts an order and then goes silent keeps it. Before pickup, the restaurant can only cancel the order.
 - The webhook secret in `.env.example` is public for the automated tests. Real payments need a private one.
 
 ## Test

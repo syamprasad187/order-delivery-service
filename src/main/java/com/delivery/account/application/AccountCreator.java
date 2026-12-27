@@ -60,7 +60,7 @@ public class AccountCreator {
         }
         switch (account.role()) {
             case RESTAURANT -> restaurants.insertAll(List.of(new Restaurant(account.id(), request.location())));
-            case RIDER -> riders.insertAll(List.of(new Rider(
+            case RIDER -> riders.insertAll(List.of(Rider.withCapacity(
                     account.id(), Objects.requireNonNullElse(request.capacity(), Rider.DEFAULT_CAPACITY))));
             case CUSTOMER, ADMIN -> { }
         }

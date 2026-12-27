@@ -3,6 +3,7 @@ package com.delivery.order.application;
 import com.delivery.order.domain.Order;
 import com.delivery.order.domain.OrderRepository;
 import com.delivery.order.domain.OrderStatus;
+import com.delivery.order.domain.OrderStatusChanged;
 import com.delivery.shared.error.ApplicationException;
 import com.delivery.shared.error.ErrorCategory;
 import com.delivery.shared.security.AuthenticatedUser;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,10 +24,12 @@ public class OrderLifecycleService {
     private static final Logger log = LoggerFactory.getLogger(OrderLifecycleService.class);
 
     private final OrderRepository orders;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    OrderLifecycleService(OrderRepository orders, Clock clock) {
+    OrderLifecycleService(OrderRepository orders, ApplicationEventPublisher events, Clock clock) {
         this.orders = orders;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -65,6 +69,7 @@ public class OrderLifecycleService {
         orders.update(after);
         if (after.status() != before.status()) {
             orders.recordStatus(after, changedBy, clock.instant());
+            events.publishEvent(new OrderStatusChanged(after));
         }
         return after;
     }

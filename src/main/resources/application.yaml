@@ -41,6 +41,9 @@ app:
     jwt:
       secret: ${JWT_SECRET}
       time-to-live: ${JWT_TTL:24h}
+  dispatch:
+    radius-meters: ${DISPATCH_RADIUS_METERS:5000}
+    offer-timeout: 30s
   payments:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET}
   demo-accounts:

@@ -6,7 +6,9 @@ import com.delivery.evaluation.CreateActorsResponse.Actor;
 import com.delivery.evaluation.CreateActorsResponse.RiderActor;
 import com.delivery.restaurant.domain.Restaurant;
 import com.delivery.restaurant.domain.RestaurantRepository;
+import com.delivery.rider.application.RiderLocationService;
 import com.delivery.rider.domain.Rider;
+import com.delivery.rider.domain.RiderLocation;
 import com.delivery.rider.domain.RiderRepository;
 import com.delivery.shared.security.AccessTokenIssuer;
 import com.delivery.shared.security.AuthenticatedUser;
@@ -23,20 +25,24 @@ import org.springframework.transaction.annotation.Transactional;
 class ActorFactory {
 
     private static final double RESTAURANT_RADIUS_METERS = 500;
+    private static final double RIDER_RADIUS_METERS = 1500;
 
     private final AccountRepository accounts;
     private final RestaurantRepository restaurants;
     private final RiderRepository riders;
+    private final RiderLocationService riderLocations;
     private final AccessTokenIssuer tokenIssuer;
 
     ActorFactory(
             AccountRepository accounts,
             RestaurantRepository restaurants,
             RiderRepository riders,
+            RiderLocationService riderLocations,
             AccessTokenIssuer tokenIssuer) {
         this.accounts = accounts;
         this.restaurants = restaurants;
         this.riders = riders;
+        this.riderLocations = riderLocations;
         this.tokenIssuer = tokenIssuer;
     }
 
@@ -47,7 +53,11 @@ class ActorFactory {
         List<Account> customerAccounts = createAccounts(Role.CUSTOMER, request.customers());
 
         riders.insertAll(riderAccounts.stream()
-                .map(account -> new Rider(account.id(), request.riderCapacity()))
+                .map(account -> Rider.withCapacity(account.id(), request.riderCapacity()))
+                .toList());
+        riderLocations.report(riderAccounts.stream()
+                .map(account -> new RiderLocation(
+                        account.id(), NearbyPoints.within(RIDER_RADIUS_METERS, request.near())))
                 .toList());
         restaurants.insertAll(restaurantAccounts.stream()
                 .map(account -> new Restaurant(

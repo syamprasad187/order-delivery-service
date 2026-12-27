@@ -2,7 +2,9 @@ package com.delivery.restaurant.infrastructure;
 
 import com.delivery.restaurant.domain.Restaurant;
 import com.delivery.restaurant.domain.RestaurantRepository;
+import com.delivery.shared.geo.GeoPoint;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -27,8 +29,14 @@ class JdbcRestaurantRepository implements RestaurantRepository {
     }
 
     @Override
-    public boolean existsById(UUID id) {
-        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM restaurants WHERE id = ?)", Boolean.class, id));
+    public Optional<Restaurant> findById(UUID id) {
+        return jdbcTemplate.query(
+                        "SELECT id, lat, lng FROM restaurants WHERE id = ?",
+                        (row, rowNumber) -> new Restaurant(
+                                row.getObject("id", UUID.class),
+                                new GeoPoint(row.getDouble("lat"), row.getDouble("lng"))),
+                        id)
+                .stream()
+                .findFirst();
     }
 }
