@@ -9,6 +9,7 @@ import com.delivery.shared.security.AuthenticatedUser;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,14 @@ public class OrderService {
                     "This Idempotency-Key was already used for a different order");
         }
         return new PlacedOrder(original, false);
+    }
+
+    /** Lists a customer's latest orders, newest first. */
+    @Transactional(readOnly = true)
+    public List<Order> findRecent(UUID customerId, int limit) {
+        return orders.findRecentIds(customerId, limit).stream()
+                .map(id -> orders.findById(id).orElseThrow())
+                .toList();
     }
 
     @Transactional(readOnly = true)

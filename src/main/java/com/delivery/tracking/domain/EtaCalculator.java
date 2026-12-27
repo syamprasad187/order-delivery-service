@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 /** Estimates the time until delivery from the remaining preparation and the remaining distance. */
 public final class EtaCalculator {
 
-    private static final Duration PREPARATION = Duration.ofMinutes(15);
+    public static final Duration PREPARATION = Duration.ofMinutes(15);
     private static final Duration SHORTEST = Duration.ofMinutes(1);
     private static final double METERS_PER_SECOND = 25 / 3.6;
     /** Roads are longer than the straight line that the coordinates give. */
@@ -25,16 +25,21 @@ public final class EtaCalculator {
         Duration remaining = switch (order.status()) {
             case PLACED -> PREPARATION
                     .plus(travelTime(TYPICAL_PICKUP_METERS))
-                    .plus(travelTime(deliveryDistance(order, restaurant)));
+                    .plus(deliveryTime(order, restaurant));
             case ACCEPTED -> remainingPreparation(order, now)
                     .plus(travelTime(TYPICAL_PICKUP_METERS))
-                    .plus(travelTime(deliveryDistance(order, restaurant)));
+                    .plus(deliveryTime(order, restaurant));
             case READY -> travelTime(rider == null ? TYPICAL_PICKUP_METERS : rider.metersTo(restaurant))
-                    .plus(travelTime(deliveryDistance(order, restaurant)));
+                    .plus(deliveryTime(order, restaurant));
             case PICKED_UP -> travelTime(distanceLeft(order, restaurant, rider));
             case DELIVERED, CANCELLED -> throw new IllegalArgumentException("Order " + order.id() + " has ended");
         };
         return remaining.compareTo(SHORTEST) < 0 ? SHORTEST : remaining;
+    }
+
+    /** The time from the restaurant to the customer. */
+    public static Duration deliveryTime(Order order, GeoPoint restaurant) {
+        return travelTime(deliveryDistance(order, restaurant));
     }
 
     private static Duration remainingPreparation(Order order, Instant now) {

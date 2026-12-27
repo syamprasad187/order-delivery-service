@@ -101,6 +101,24 @@ public class ApiClient {
                 .header(HttpHeaders.AUTHORIZATION, bearer(rider)));
     }
 
+    public ResultActions ask(Actor user, String question, String orderId) throws Exception {
+        String order = orderId == null ? "" : ", \"order_id\": \"" + orderId + "\"";
+        return mockMvc.perform(json(
+                post("/api/support/ask"), "{\"question\": \"" + question + "\"" + order + "}")
+                .header(HttpHeaders.AUTHORIZATION, bearer(user)));
+    }
+
+    public ResultActions getDelays(String token) throws Exception {
+        return mockMvc.perform(get("/api/support/delays").header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    }
+
+    /** Returns the token. */
+    public String logIn(String email, String password) throws Exception {
+        return read(mockMvc.perform(json(
+                post("/api/auth/login"), "{\"email\": \"%s\", \"password\": \"%s\"}".formatted(email, password))),
+                "$.token");
+    }
+
     public ResultActions getOrder(Actor user, String orderId) throws Exception {
         return mockMvc.perform(get("/api/orders/" + orderId).header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }

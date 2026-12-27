@@ -60,12 +60,19 @@ public class TrackingService {
     /** Sends the current state at once. Returns an action that ends the subscription. */
     public Runnable subscribe(UUID orderId, AuthenticatedUser user, TrackingClient client) {
         Order order = orderService.get(orderId, user);
-        GeoPoint restaurant = restaurants.findById(order.restaurantId()).orElseThrow().location();
-        Subscription subscription = new Subscription(order, restaurant, client);
+        Subscription subscription = new Subscription(order, restaurantOf(order), client);
         subscriptions.add(subscription);
         // Loads the order again, because it may have changed before the subscription was added.
         refresh(subscription, this::reload);
         return () -> subscriptions.remove(subscription);
+    }
+
+    public TrackingUpdate currentState(Order order) {
+        return describe(order, restaurantOf(order));
+    }
+
+    public Duration deliveryTime(Order order) {
+        return EtaCalculator.deliveryTime(order, restaurantOf(order));
     }
 
     @EventListener
@@ -105,6 +112,10 @@ public class TrackingService {
                 log.warn("A tracking update failed. The next one will catch up", exception);
             }
         });
+    }
+
+    private GeoPoint restaurantOf(Order order) {
+        return restaurants.findById(order.restaurantId()).orElseThrow().location();
     }
 
     private Order reload(Order order) {

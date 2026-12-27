@@ -4,6 +4,9 @@ app:
       secret: test-only-secret-that-is-at-least-32-characters
   payments:
     webhook-secret: test-webhook-secret
+  support:
+    gemini:
+      api-key: ""
   demo-accounts:
     enabled: true
     password: demo-password
