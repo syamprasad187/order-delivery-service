@@ -73,8 +73,9 @@ class JdbcOrderRepository implements OrderRepository {
     @Override
     public void update(Order order) {
         jdbcTemplate.update(
-                "UPDATE orders SET status = ?, paid_at = ? WHERE id = ?",
+                "UPDATE orders SET status = ?, rider_id = ?, paid_at = ? WHERE id = ?",
                 order.status().name(),
+                order.riderId(),
                 order.paidAt() == null ? null : Timestamp.from(order.paidAt()),
                 order.id());
     }

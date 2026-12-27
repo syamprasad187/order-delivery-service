@@ -59,6 +59,17 @@ public record Order(
         };
     }
 
+    public boolean isWaitingForRider() {
+        return status == OrderStatus.READY && riderId == null;
+    }
+
+    public Order assignedTo(UUID rider) {
+        if (!isWaitingForRider()) {
+            throw new IllegalStateException("Order " + id + " is not waiting for a rider");
+        }
+        return new Order(id, customerId, restaurantId, rider, status, items, deliveryLocation, paidAt, createdAt);
+    }
+
     public Order paid(Instant now) {
         return new Order(id, customerId, restaurantId, riderId, status, items, deliveryLocation, now, createdAt);
     }

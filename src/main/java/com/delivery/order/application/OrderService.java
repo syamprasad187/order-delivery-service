@@ -29,7 +29,7 @@ public class OrderService {
 
     @Transactional
     public PlacedOrder place(UUID customerId, String idempotencyKey, NewOrder request) {
-        if (!restaurants.existsById(request.restaurantId())) {
+        if (restaurants.findById(request.restaurantId()).isEmpty()) {
             throw new ApplicationException(
                     ErrorCategory.NOT_FOUND, "RESTAURANT_NOT_FOUND", "The restaurant does not exist");
         }

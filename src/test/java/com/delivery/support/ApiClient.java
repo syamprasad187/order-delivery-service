@@ -8,7 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.http.HttpHeaders;
@@ -17,13 +20,15 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Calls the API the way a real client would. */
+/** Calls the API the way a real client would. Each client works in its own area, so tests do not share riders. */
 public class ApiClient {
 
     public static final String ONE_ITEM = "[{\"name\": \"Biryani\", \"quantity\": 2, \"price\": 125.25}]";
     private static final String WEBHOOK_SECRET = "test-webhook-secret";
 
     private final MockMvc mockMvc;
+    private final double lat = ThreadLocalRandom.current().nextDouble(-60, 60);
+    private final double lng = ThreadLocalRandom.current().nextDouble(-170, 170);
 
     public ApiClient(MockMvc mockMvc) {
         this.mockMvc = mockMvc;
@@ -33,15 +38,24 @@ public class ApiClient {
     }
 
     public Actor customer() throws Exception {
-        return actor("customers");
+        return actors("customers", 1).getFirst();
     }
 
     public Actor restaurant() throws Exception {
-        return actor("restaurants");
+        return actors("restaurants", 1).getFirst();
     }
 
     public Actor rider() throws Exception {
-        return actor("riders");
+        return actors("riders", 1).getFirst();
+    }
+
+    /** Kind is riders, restaurants or customers. Riders carry up to two orders. */
+    public List<Actor> actors(String kind, int count) throws Exception {
+        ResultActions result = mockMvc.perform(json(
+                post("/api/eval/actors"),
+                "{\"%s\": %d, \"near\": {\"lat\": %s, \"lng\": %s}}".formatted(kind, count, lat, lng)));
+        List<Map<String, String>> created = read(result, "$." + kind + "[*]['id', 'token']");
+        return created.stream().map(actor -> new Actor(actor.get("id"), actor.get("token"))).toList();
     }
 
     public ResultActions placeOrder(Actor customer, Actor restaurant, String key, String items) throws Exception {
@@ -55,6 +69,36 @@ public class ApiClient {
     /** Places an order for 250.50 and returns its id. */
     public String newOrder(Actor customer, Actor restaurant) throws Exception {
         return read(placeOrder(customer, restaurant, UUID.randomUUID().toString(), ONE_ITEM), "$.id");
+    }
+
+    /** Places and pays for an order, and lets the restaurant finish it. */
+    public String readyOrder(Actor customer, Actor restaurant) throws Exception {
+        String orderId = newOrder(customer, restaurant);
+        pay(orderId, "250.50");
+        changeStatus(restaurant, orderId, "READY");
+        return orderId;
+    }
+
+    /** Reports a position the given number of kilometres north of the area's centre. */
+    public ResultActions ping(Actor rider, double kilometersAway) throws Exception {
+        return mockMvc.perform(json(
+                post("/api/riders/" + rider.id() + "/location"),
+                "{\"lat\": %s, \"lng\": %s}".formatted(lat + kilometersAway / 111.32, lng))
+                .header(HttpHeaders.AUTHORIZATION, bearer(rider)));
+    }
+
+    public ResultActions getRider(Actor user, String riderId) throws Exception {
+        return mockMvc.perform(get("/api/riders/" + riderId).header(HttpHeaders.AUTHORIZATION, bearer(user)));
+    }
+
+    public List<Map<String, String>> offers(Actor rider) throws Exception {
+        return read(mockMvc.perform(get("/api/riders/" + rider.id() + "/offers")
+                .header(HttpHeaders.AUTHORIZATION, bearer(rider))), "$.offers");
+    }
+
+    public ResultActions accept(Actor rider, String offerId) throws Exception {
+        return mockMvc.perform(post("/api/riders/" + rider.id() + "/offers/" + offerId + "/accept")
+                .header(HttpHeaders.AUTHORIZATION, bearer(rider)));
     }
 
     public ResultActions getOrder(Actor user, String orderId) throws Exception {
@@ -92,12 +136,6 @@ public class ApiClient {
 
     public static <T> T read(ResultActions result, String path) throws Exception {
         return JsonPath.read(result.andReturn().getResponse().getContentAsString(), path);
-    }
-
-    private Actor actor(String kind) throws Exception {
-        ResultActions result = mockMvc.perform(json(
-                post("/api/eval/actors"), "{\"%s\": 1, \"near\": {\"lat\": 17.44, \"lng\": 78.35}}".formatted(kind)));
-        return new Actor(read(result, "$." + kind + "[0].id"), read(result, "$." + kind + "[0].token"));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {
