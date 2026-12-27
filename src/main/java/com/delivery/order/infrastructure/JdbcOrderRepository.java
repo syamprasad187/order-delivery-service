@@ -71,6 +71,20 @@ class JdbcOrderRepository implements OrderRepository {
     }
 
     @Override
+    public List<UUID> findRecentIds(UUID customerId, int limit) {
+        return jdbcTemplate.queryForList(
+                "SELECT id FROM orders WHERE customer_id = ? ORDER BY created_at DESC LIMIT ?",
+                UUID.class, customerId, limit);
+    }
+
+    @Override
+    public List<UUID> findOldestInProgressIds(int limit) {
+        return jdbcTemplate.queryForList("""
+                SELECT id FROM orders WHERE status IN ('ACCEPTED', 'READY', 'PICKED_UP') ORDER BY created_at LIMIT ?
+                """, UUID.class, limit);
+    }
+
+    @Override
     public Optional<Order> findByIdForUpdate(UUID id) {
         return findOne(SELECT.formatted("orders.id = ?") + "FOR UPDATE OF orders", id);
     }

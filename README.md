@@ -2,7 +2,24 @@
 
 Backend for order delivery, rider dispatch and live tracking, built for the **Tomato Live** problem statement.
 
-**Stack:** Java 21, Spring Boot, PostgreSQL, Redis
+**Stack:** Java 21, Spring Boot, PostgreSQL, Redis, Gemini
+
+**Live API:** https://order-delivery-service-production.up.railway.app/docs
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs.
+
+## Feature status
+
+| | Feature | Status |
+|---|---|---|
+| M1 | Accounts, roles, validation and one error format | Done |
+| M2 | Order lifecycle and idempotent order creation | Done |
+| M3 | Rider positions, offline after 60 silent seconds | Done |
+| M4 | Dispatch with 30-second offers, safe under parallel requests | Done |
+| M5 | Live tracking with an updating ETA | Done |
+| M6 | Signed, idempotent payment webhook | Done |
+| M7 | AI support and delay reasons for operations | Done |
+| | Simulator, batching, surge handling and rate limiting | Not built |
 
 ## Run locally
 
@@ -19,7 +36,8 @@ Requires JDK 21 and Docker.
 
 ## Test logins
 
-Created at startup when `DEMO_ACCOUNTS_ENABLED=true`. All of them use the password set in `DEMO_ACCOUNTS_PASSWORD`.
+All of them use the same password. On the live API it is `demo@123`. Locally it is the value of
+`DEMO_ACCOUNTS_PASSWORD`, and the accounts are created at startup when `DEMO_ACCOUNTS_ENABLED=true`.
 
 | Role | Email |
 |---|---|
@@ -75,6 +93,16 @@ Browsers cannot send headers with `EventSource`, so this path also accepts `?acc
 The estimate adds the remaining preparation time and the remaining distance at 25 km/h. It uses typical distances when
 the rider or the delivery location is unknown.
 
+## Ask the support assistant
+
+```bash
+curl -X POST http://localhost:8080/api/support/ask -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" -d '{"question": "Why is my order late?", "order_id": "<order id>"}'
+```
+
+`order_id` is optional. The answer comes with a `report` from the database that holds the status and the delay reasons.
+Set `GEMINI_API_KEY` to let Gemini word the answers. Admins can list all late orders with `GET /api/support/delays`.
+
 ## Known limitations
 
 - Item prices come from the order request, because the brief defines no menu. A real system would look them up.
@@ -82,8 +110,24 @@ the rider or the delivery location is unknown.
   short-lived token for one order instead.
 - `delivery_location` is optional, because the brief does not list it. A real system would require it.
 - A rider who accepts an order and then goes silent keeps it. Before pickup, the restaurant can only cancel the order.
+- `POST /api/support/ask` has no rate limit per user, so one user could use up the free Gemini quota.
 - The webhook secret in `.env.example` is public for the automated tests. Real payments need a private one.
 
 ## Test
 
 `./mvnw verify` runs the tests against temporary PostgreSQL and Redis containers.
+
+## AI usage log
+
+This project was built with Claude Code (Claude Opus 5.6).
+
+| Step | How AI was used |
+|---|---|
+| Planning | Discussed the requirements, technology choices and hosting options |
+| Code | Claude wrote the code and tests feature by feature. I set the coding rules, decided the scope and merged each step |
+| Reviews | Claude reviewed each feature. The important findings were fixed, and accepted ones are listed under known limitations |
+| Testing | Claude wrote and ran the automated and load tests. I tested the features by hand through `/docs` |
+| Deployment | I set up Railway and Supabase with step-by-step guidance from Claude |
+| Documentation | Claude drafted this README and `ARCHITECTURE.md` |
+
+At runtime, the support assistant uses `gemini-3.5-flash-lite`, with `gemini-3.8-flash` as the backup.

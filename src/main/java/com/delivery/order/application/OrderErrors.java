@@ -3,12 +3,12 @@ package com.delivery.order.application;
 import com.delivery.shared.error.ApplicationException;
 import com.delivery.shared.error.ErrorCategory;
 
-final class OrderErrors {
+public final class OrderErrors {
 
     private OrderErrors() {
     }
 
-    static ApplicationException orderNotFound() {
+    public static ApplicationException orderNotFound() {
         return new ApplicationException(ErrorCategory.NOT_FOUND, "ORDER_NOT_FOUND", "The order does not exist");
     }
 
