@@ -1,0 +1,9 @@
+app:
+  security:
+    jwt:
+      secret: test-only-secret-that-is-at-least-32-characters
+  demo-accounts:
+    enabled: true
+    password: demo-password
+  evaluation:
+    enabled: true

@@ -4,6 +4,8 @@ spring:
   config:
     # Local convenience only. Real environment variables always take precedence.
     import: optional:file:.env[.properties]
+  jackson:
+    property-naming-strategy: SNAKE_CASE
   threads:
     virtual:
       enabled: true
@@ -22,16 +24,6 @@ spring:
 
 server:
   port: ${PORT:8080}
-  shutdown: graceful
-
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      show-details: never
 
 springdoc:
   swagger-ui:
@@ -42,3 +34,12 @@ app:
     title: Order Delivery Service
     description: Order delivery, rider dispatch and live tracking API
     version: v1
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      time-to-live: ${JWT_TTL:24h}
+  demo-accounts:
+    enabled: ${DEMO_ACCOUNTS_ENABLED:false}
+    password: ${DEMO_ACCOUNTS_PASSWORD:}
+  evaluation:
+    enabled: ${EVALUATION_ENABLED:false}
