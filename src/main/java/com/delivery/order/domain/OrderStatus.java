@@ -21,6 +21,10 @@ public enum OrderStatus {
         };
     }
 
+    public boolean isFinal() {
+        return this == DELIVERED || this == CANCELLED;
+    }
+
     /** The roles that may move an order into this status. */
     Set<Role> requestableBy() {
         return switch (this) {

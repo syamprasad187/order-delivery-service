@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,9 +21,13 @@ import org.springframework.stereotype.Repository;
 @Repository
 class JdbcOrderRepository implements OrderRepository {
 
+    /** Loads an order with its items in one query. Every order has at least one item. */
     private static final String SELECT = """
-            SELECT id, customer_id, restaurant_id, rider_id, status, delivery_lat, delivery_lng, paid_at, created_at
-            FROM orders
+            SELECT orders.id, customer_id, restaurant_id, rider_id, status, delivery_lat, delivery_lng, paid_at,
+                   created_at, name, quantity, price
+            FROM orders JOIN order_items ON order_id = orders.id
+            WHERE %s
+            ORDER BY position
             """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -57,17 +62,17 @@ class JdbcOrderRepository implements OrderRepository {
 
     @Override
     public Optional<Order> findByIdempotencyKey(UUID customerId, String idempotencyKey) {
-        return findOne("WHERE customer_id = ? AND idempotency_key = ?", customerId, idempotencyKey);
+        return findOne(SELECT.formatted("customer_id = ? AND idempotency_key = ?"), customerId, idempotencyKey);
     }
 
     @Override
     public Optional<Order> findById(UUID id) {
-        return findOne("WHERE id = ?", id);
+        return findOne(SELECT.formatted("orders.id = ?"), id);
     }
 
     @Override
     public Optional<Order> findByIdForUpdate(UUID id) {
-        return findOne("WHERE id = ? FOR UPDATE", id);
+        return findOne(SELECT.formatted("orders.id = ?") + "FOR UPDATE OF orders", id);
     }
 
     @Override
@@ -99,32 +104,32 @@ class JdbcOrderRepository implements OrderRepository {
                         .toList());
     }
 
-    private Optional<Order> findOne(String condition, Object... parameters) {
-        return jdbcTemplate.query(SELECT + condition, this::toOrder, parameters).stream().findFirst();
+    private Optional<Order> findOne(String sql, Object... parameters) {
+        return jdbcTemplate.query(sql, JdbcOrderRepository::toOrder, parameters);
     }
 
-    private Order toOrder(ResultSet row, int rowNumber) throws SQLException {
-        UUID id = row.getObject("id", UUID.class);
-        Double lat = row.getObject("delivery_lat", Double.class);
-        Double lng = row.getObject("delivery_lng", Double.class);
-        Timestamp paidAt = row.getTimestamp("paid_at");
-        return new Order(
-                id,
-                row.getObject("customer_id", UUID.class),
-                row.getObject("restaurant_id", UUID.class),
-                row.getObject("rider_id", UUID.class),
-                OrderStatus.valueOf(row.getString("status")),
-                findItems(id),
+    /** Each row repeats the order and adds one item. */
+    private static Optional<Order> toOrder(ResultSet rows) throws SQLException {
+        if (!rows.next()) {
+            return Optional.empty();
+        }
+        Double lat = rows.getObject("delivery_lat", Double.class);
+        Double lng = rows.getObject("delivery_lng", Double.class);
+        Timestamp paidAt = rows.getTimestamp("paid_at");
+        List<OrderItem> items = new ArrayList<>();
+        Order order = new Order(
+                rows.getObject("id", UUID.class),
+                rows.getObject("customer_id", UUID.class),
+                rows.getObject("restaurant_id", UUID.class),
+                rows.getObject("rider_id", UUID.class),
+                OrderStatus.valueOf(rows.getString("status")),
+                items,
                 lat == null ? null : new GeoPoint(lat, lng),
                 paidAt == null ? null : paidAt.toInstant(),
-                row.getTimestamp("created_at").toInstant());
-    }
-
-    private List<OrderItem> findItems(UUID orderId) {
-        return jdbcTemplate.query(
-                "SELECT name, quantity, price FROM order_items WHERE order_id = ? ORDER BY position",
-                (row, rowNumber) -> new OrderItem(
-                        row.getString("name"), row.getInt("quantity"), row.getBigDecimal("price")),
-                orderId);
+                rows.getTimestamp("created_at").toInstant());
+        do {
+            items.add(new OrderItem(rows.getString("name"), rows.getInt("quantity"), rows.getBigDecimal("price")));
+        } while (rows.next());
+        return Optional.of(order);
     }
 }

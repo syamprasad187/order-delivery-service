@@ -26,7 +26,7 @@ class DispatchWorker {
     }
 
     /** Each run is limited, because a long backlog would otherwise hold up the other scheduled tasks. */
-    @Scheduled(fixedDelayString = "PT0.25S")
+    @Scheduled(fixedDelayString = "PT0.5S")
     void dispatchDueOrders() {
         for (int handled = 0; handled < MAX_ORDERS_PER_RUN; handled++) {
             Optional<UUID> next = queue.claimNext(CLAIM_TIME);
