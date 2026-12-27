@@ -2,6 +2,8 @@ app:
   security:
     jwt:
       secret: test-only-secret-that-is-at-least-32-characters
+  payments:
+    webhook-secret: test-webhook-secret
   demo-accounts:
     enabled: true
     password: demo-password

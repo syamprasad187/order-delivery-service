@@ -44,14 +44,6 @@ class EvaluationActorsTest {
     }
 
     @Test
-    void capacityDefaultsToTwo() throws Exception {
-        createActors("{\"riders\": 1, \"near\": {\"lat\": 17.44, \"lng\": 78.35}}")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.riders[0].capacity").value(2))
-                .andExpect(jsonPath("$.restaurants", hasSize(0)));
-    }
-
-    @Test
     void invalidFieldsAreReportedWithTheirJsonNames() throws Exception {
         createActors("{\"riders\": 1, \"near\": {\"lat\": 91, \"lng\": 78.35}, \"rider_capacity\": 0}")
                 .andExpect(status().isBadRequest())

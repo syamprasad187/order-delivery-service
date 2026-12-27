@@ -28,6 +28,19 @@ Created at startup when `DEMO_ACCOUNTS_ENABLED=true`. All of them use the passwo
 | Rider | rider@demo.test |
 | Admin | admin@demo.test |
 
+## Try a payment
+
+An order is accepted only after the payment provider confirms it. This script plays that role:
+
+```powershell
+.\scripts\send-payment.ps1 -OrderId <order id> -Amount <order total>
+```
+
+## Known limitations
+
+- Item prices come from the order request, because the brief defines no menu. A real system would look them up.
+- The webhook secret in `.env.example` is public for the automated tests. Real payments need a private one.
+
 ## Test
 
 `./mvnw verify` runs the tests against temporary PostgreSQL and Redis containers.
