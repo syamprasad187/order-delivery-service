@@ -4,22 +4,17 @@ import com.delivery.rider.domain.RiderLocation;
 import com.delivery.rider.domain.RiderLocationStore;
 import com.delivery.shared.geo.GeoPoint;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import org.springframework.dao.DataAccessException;
 import org.springframework.data.geo.Distance;
 import org.springframework.data.geo.Point;
 import org.springframework.data.redis.connection.RedisGeoCommands.DistanceUnit;
 import org.springframework.data.redis.connection.RedisGeoCommands.GeoSearchCommandArgs;
-import org.springframework.data.redis.core.RedisOperations;
-import org.springframework.data.redis.core.SessionCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ZSetOperations.TypedTuple;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.data.redis.domain.geo.GeoReference;
 import org.springframework.stereotype.Repository;
@@ -30,6 +25,14 @@ class RedisRiderLocationStore implements RiderLocationStore {
 
     private static final String LOCATIONS = "riders:locations";
     private static final String LAST_SEEN = "riders:last-seen";
+
+    /** Saves position and time together, so a ping costs one round trip on the shared connection. */
+    private static final RedisScript<Void> SAVE = RedisScript.of("""
+            for i = 2, #ARGV, 3 do
+                redis.call('ZADD', KEYS[1], ARGV[1], ARGV[i])
+                redis.call('GEOADD', KEYS[2], ARGV[i + 1], ARGV[i + 2], ARGV[i])
+            end
+            """);
 
     /** Runs as one step, so a rider who pings at the same moment is not removed. */
     private static final RedisScript<Void> REMOVE_SILENT = RedisScript.of("""
@@ -48,26 +51,14 @@ class RedisRiderLocationStore implements RiderLocationStore {
 
     @Override
     public void saveAll(List<RiderLocation> locations, Instant seenAt) {
-        if (locations.isEmpty()) {
-            return;
+        List<String> arguments = new ArrayList<>();
+        arguments.add(String.valueOf(seenAt.toEpochMilli()));
+        for (RiderLocation location : locations) {
+            arguments.add(location.riderId().toString());
+            arguments.add(location.point().lng().toString());
+            arguments.add(location.point().lat().toString());
         }
-        Map<String, Point> points = locations.stream()
-                .collect(Collectors.toMap(
-                        location -> location.riderId().toString(), location -> toPoint(location.point())));
-        var sightings = points.keySet().stream()
-                .map(riderId -> TypedTuple.of(riderId, (double) seenAt.toEpochMilli()))
-                .collect(Collectors.toSet());
-        // Both writes travel to Redis together, so a ping costs one round trip.
-        redis.executePipelined(new SessionCallback<Void>() {
-            @Override
-            @SuppressWarnings("unchecked")
-            public <K, V> Void execute(RedisOperations<K, V> operations) throws DataAccessException {
-                RedisOperations<String, String> pipeline = (RedisOperations<String, String>) operations;
-                pipeline.opsForGeo().add(LOCATIONS, points);
-                pipeline.opsForZSet().add(LAST_SEEN, sightings);
-                return null;
-            }
-        });
+        redis.execute(SAVE, List.of(LAST_SEEN, LOCATIONS), arguments.toArray());
     }
 
     @Override

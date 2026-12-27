@@ -27,6 +27,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # The hosting proxy handles HTTPS, so the original address is read from its headers.
+  forward-headers-strategy: framework
 
 springdoc:
   swagger-ui:
