@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,19 +26,19 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<ErrorResponse> handleApplicationException(ApplicationException exception) {
-        return ResponseEntity.status(statusOf(exception.category()))
+        return json(statusOf(exception.category()))
                 .body(ErrorResponse.of(exception.code(), exception.getMessage()));
     }
 
     @ExceptionHandler
     ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException exception) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(CommonErrors.FORBIDDEN);
+        return json(HttpStatus.FORBIDDEN).body(CommonErrors.FORBIDDEN);
     }
 
     @ExceptionHandler
     ResponseEntity<ErrorResponse> handleUnexpected(Exception exception) {
         log.error("Unhandled exception", exception);
-        return ResponseEntity.internalServerError().body(CommonErrors.INTERNAL_ERROR);
+        return json(HttpStatus.INTERNAL_SERVER_ERROR).body(CommonErrors.INTERNAL_ERROR);
     }
 
     @Override
@@ -47,14 +48,14 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(error -> new FieldError(SnakeCase.of(error.getField()), error.getDefaultMessage()))
                 .sorted(Comparator.comparing(FieldError::field).thenComparing(FieldError::message))
                 .toList();
-        return ResponseEntity.badRequest()
+        return json(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of("VALIDATION_FAILED", "The request is not valid", details));
     }
 
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        return ResponseEntity.badRequest()
+        return json(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(
                         "MALFORMED_REQUEST", "The request body is missing or is not valid JSON for this endpoint"));
     }
@@ -65,11 +66,16 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             Exception exception, @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (status.is5xxServerError()) {
             log.error("Request failed", exception);
-            return ResponseEntity.status(status).headers(headers).body(CommonErrors.INTERNAL_ERROR);
+            return json(status).headers(headers).body(CommonErrors.INTERNAL_ERROR);
         }
         HttpStatus known = HttpStatus.valueOf(status.value());
-        return ResponseEntity.status(status).headers(headers)
+        return json(status).headers(headers)
                 .body(ErrorResponse.of(known.name(), known.getReasonPhrase()));
+    }
+
+    /** Errors are always JSON, even for clients that asked for an event stream. */
+    private static ResponseEntity.BodyBuilder json(HttpStatusCode status) {
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON);
     }
 
     private static HttpStatus statusOf(ErrorCategory category) {

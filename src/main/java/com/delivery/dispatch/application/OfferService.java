@@ -6,10 +6,12 @@ import com.delivery.dispatch.domain.OfferRepository;
 import com.delivery.dispatch.domain.OfferStatus;
 import com.delivery.order.domain.Order;
 import com.delivery.order.domain.OrderRepository;
+import com.delivery.order.domain.RiderAssigned;
 import com.delivery.shared.error.ApplicationException;
 import com.delivery.shared.error.ErrorCategory;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +22,14 @@ public class OfferService {
     private final OfferRepository offers;
     private final OrderRepository orders;
     private final DispatchQueue queue;
+    private final ApplicationEventPublisher events;
 
-    OfferService(OfferRepository offers, OrderRepository orders, DispatchQueue queue) {
+    OfferService(
+            OfferRepository offers, OrderRepository orders, DispatchQueue queue, ApplicationEventPublisher events) {
         this.offers = offers;
         this.orders = orders;
         this.queue = queue;
+        this.events = events;
     }
 
     public List<Offer> findOpen(UUID riderId) {
@@ -48,8 +53,10 @@ public class OfferService {
                     throw expired();
                 }
                 offers.updateStatus(offerId, OfferStatus.ACCEPTED);
-                orders.update(order.assignedTo(riderId));
+                Order assigned = order.assignedTo(riderId);
+                orders.update(assigned);
                 queue.remove(orderId);
+                events.publishEvent(new RiderAssigned(assigned));
                 yield offer;
             }
         };

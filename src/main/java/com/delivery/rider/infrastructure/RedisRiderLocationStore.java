@@ -23,14 +23,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 class RedisRiderLocationStore implements RiderLocationStore {
 
+    static final String MOVEMENTS = "riders:movements";
+
     private static final String LOCATIONS = "riders:locations";
     private static final String LAST_SEEN = "riders:last-seen";
 
-    /** Saves position and time together, so a ping costs one round trip on the shared connection. */
+    /** Saves position and time and announces the move, all in one round trip on the shared connection. */
     private static final RedisScript<Void> SAVE = RedisScript.of("""
             for i = 2, #ARGV, 3 do
                 redis.call('ZADD', KEYS[1], ARGV[1], ARGV[i])
                 redis.call('GEOADD', KEYS[2], ARGV[i + 1], ARGV[i + 2], ARGV[i])
+                redis.call('PUBLISH', KEYS[3], ARGV[i])
             end
             """);
 
@@ -58,7 +61,7 @@ class RedisRiderLocationStore implements RiderLocationStore {
             arguments.add(location.point().lng().toString());
             arguments.add(location.point().lat().toString());
         }
-        redis.execute(SAVE, List.of(LAST_SEEN, LOCATIONS), arguments.toArray());
+        redis.execute(SAVE, List.of(LAST_SEEN, LOCATIONS, MOVEMENTS), arguments.toArray());
     }
 
     @Override
