@@ -43,6 +43,18 @@ An order is accepted only after the payment provider confirms it. This script pl
 3. The rider reads `GET /api/riders/{id}/offers` and accepts within 30 seconds. Otherwise the next rider gets the offer.
 4. The rider sets the order to `PICKED_UP` and then `DELIVERED`.
 
+## Deploy
+
+Railway builds the `Dockerfile` on every merge to `master`. The project has three services:
+
+| Service | Source | Disk |
+|---|---|---|
+| Application | This repository, health check on `/actuator/health` | None |
+| PostgreSQL | Railway database | One volume |
+| Redis | `redis:8-alpine` image | None, because it only holds live rider locations |
+
+The application needs the variables listed in `.env.example`.
+
 ## Known limitations
 
 - Item prices come from the order request, because the brief defines no menu. A real system would look them up.
