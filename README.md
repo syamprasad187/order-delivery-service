@@ -19,7 +19,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design, data model and trade-offs
 | M5 | Live tracking with an updating ETA | Done |
 | M6 | Signed, idempotent payment webhook | Done |
 | M7 | AI support and delay reasons for operations | Done |
-| | Simulator, batching, surge handling and rate limiting | Not built |
+| Bonus | Rate limiting: 20 support questions per user and 10 failed logins per email each minute | Done |
+| | Simulator, batching and surge handling | Not built |
 
 ## Run locally
 
@@ -110,7 +111,6 @@ Set `GEMINI_API_KEY` to let Gemini word the answers. Admins can list all late or
   short-lived token for one order instead.
 - `delivery_location` is optional, because the brief does not list it. A real system would require it.
 - A rider who accepts an order and then goes silent keeps it. Before pickup, the restaurant can only cancel the order.
-- `POST /api/support/ask` has no rate limit per user, so one user could use up the free Gemini quota.
 - The webhook secret in `.env.example` is public for the automated tests. Real payments need a private one.
 
 ## Test
@@ -119,15 +119,22 @@ Set `GEMINI_API_KEY` to let Gemini word the answers. Admins can list all late or
 
 ## AI usage log
 
-This project was built with Claude Code (Claude Opus 5.6).
+I used Claude Code as a coding assistant. It generated most of the code, tests and documentation, working to my
+requirements and rules.
 
-| Step | How AI was used |
-|---|---|
-| Planning | Discussed the requirements, technology choices and hosting options |
-| Code | Claude wrote the code and tests feature by feature. I set the coding rules, decided the scope and merged each step |
-| Reviews | Claude reviewed each feature. The important findings were fixed, and accepted ones are listed under known limitations |
-| Testing | Claude wrote and ran the automated and load tests. I tested the features by hand through `/docs` |
-| Deployment | I set up Railway and Supabase with step-by-step guidance from Claude |
-| Documentation | Claude drafted this README and `ARCHITECTURE.md` |
+**What I did**
+
+- Chose the stack, scope and order of work, and built the mandatory features before any bonus
+- Set the coding standards: SOLID, Clean Architecture, no unnecessary code or tests, and a review after every feature
+- Tested the order, payment, dispatch and tracking flows by hand, and questioned behaviour I did not expect
+- Decided which review findings and suggestions to accept, postpone or reject
+- Managed the Git branches, pull requests and merges
+- Set up and deployed the live system on Railway and Supabase
+
+**What AI did**
+
+- Generated code and tests, and reviewed each feature
+- Ran load tests, which exposed a Redis connection problem and a database connection problem, both fixed before release
+- Drafted the documentation
 
 At runtime, the support assistant uses `gemini-3.5-flash-lite`, with `gemini-3.8-flash` as the backup.

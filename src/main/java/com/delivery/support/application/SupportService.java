@@ -1,7 +1,10 @@
 package com.delivery.support.application;
 
 import com.delivery.order.application.OrderService;
+import com.delivery.shared.ratelimit.RateLimit;
+import com.delivery.shared.ratelimit.RateLimiter;
 import com.delivery.shared.security.AuthenticatedUser;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -11,18 +14,28 @@ import org.springframework.stereotype.Service;
 @Service
 public class SupportService {
 
+    /** Keeps one user from spending the AI quota of everyone. */
+    private static final RateLimit QUESTIONS = new RateLimit("support-questions", 20, Duration.ofMinutes(1));
+
     private final SupportAssistant assistant;
     private final OrderService orderService;
     private final OrderReportService reportService;
+    private final RateLimiter rateLimiter;
 
-    SupportService(SupportAssistant assistant, OrderService orderService, OrderReportService reportService) {
+    SupportService(
+            SupportAssistant assistant,
+            OrderService orderService,
+            OrderReportService reportService,
+            RateLimiter rateLimiter) {
         this.assistant = assistant;
         this.orderService = orderService;
         this.reportService = reportService;
+        this.rateLimiter = rateLimiter;
     }
 
     /** Uses the assistant's words only when it looked at an order. Otherwise the facts are given directly. */
     public SupportAnswer ask(AuthenticatedUser user, String question, @Nullable UUID orderId) {
+        rateLimiter.use(QUESTIONS, user.id().toString());
         if (orderId != null) {
             orderService.get(orderId, user);
         }

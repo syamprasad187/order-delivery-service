@@ -98,6 +98,19 @@ class AuthApiTest {
     }
 
     @Test
+    void repeatedWrongPasswordsBlockOnlyThatEmail() throws Exception {
+        String email = uniqueEmail();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            login(email, "wrong-password").andExpect(status().isUnauthorized());
+        }
+
+        login(email.toUpperCase(), "wrong-password")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code").value("TOO_MANY_REQUESTS"));
+        login("customer@demo.test", "demo-password").andExpect(status().isOk());
+    }
+
+    @Test
     void missingAndForgedTokensAreRejectedInTheCommonFormat() throws Exception {
         mockMvc.perform(get("/api/auth/me"))
                 .andExpect(status().isUnauthorized())
