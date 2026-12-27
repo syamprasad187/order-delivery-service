@@ -1,7 +1,7 @@
 # Architecture
 
 One Spring Boot application, one PostgreSQL database and one Redis server. PostgreSQL holds everything that must not be
-lost. Redis holds only live rider positions and messages between servers.
+lost. Redis holds only live rider positions, rate limit counters and messages between servers.
 
 ```mermaid
 flowchart LR
@@ -114,6 +114,12 @@ function call. The status and delay reasons in the response always come from the
 no order was looked up. If Gemini is slow or unavailable, the customer gets the same facts from a template.
 
 Delay reasons are rules, not AI, so the operations team can rely on them at `GET /api/support/delays`.
+
+## Rate limiting
+
+Support questions are limited per user, because each one uses the shared AI quota. Failed logins are limited per email,
+which slows down password guessing. The counters are in Redis, so they hold across servers. Orders and rider positions
+are not limited, because heavy traffic there is normal.
 
 ## Trade-offs
 

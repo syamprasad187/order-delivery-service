@@ -108,6 +108,17 @@ class SupportApiTest {
     }
 
     @Test
+    void questionsAreLimitedPerUser() throws Exception {
+        reply = request -> null;
+        for (int question = 0; question < 20; question++) {
+            api.ask(customer, "Where is my order?", orderId).andExpect(status().isOk());
+        }
+
+        api.ask(customer, "Where is my order?", orderId).andExpect(status().isTooManyRequests());
+        api.ask(api.customer(), "Where is my order?", null).andExpect(status().isOk());
+    }
+
+    @Test
     void onlyAdminsSeeTheDelayList() throws Exception {
         api.getDelays(customer.token()).andExpect(status().isForbidden());
         api.getDelays(api.logIn("admin@demo.test", "demo-password")).andExpect(status().isOk());

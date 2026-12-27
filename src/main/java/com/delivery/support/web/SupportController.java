@@ -39,7 +39,8 @@ class SupportController {
     @Operation(
             summary = "Ask where an order is or why it is late",
             description = "The AI words the answer, but the report next to it always comes from the database. "
-                    + "Without an order_id, the customer's latest orders are searched.")
+                    + "Without an order_id, the customer's latest orders are searched. "
+                    + "Limited to 20 questions per minute.")
     SupportAnswer ask(@Valid @RequestBody AskRequest request, @AuthenticationPrincipal AuthenticatedUser user) {
         return supportService.ask(user, request.question(), request.orderId());
     }
